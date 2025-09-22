@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Жизнь</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial, sans-serif; margin: 16px; }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+    button { padding: 4px 8px; }
+    .stats { font-size: 13px; }
+
+    table { border-collapse: collapse; }
+    .life-cell { width: 16px; height: 16px; cursor: pointer; }
+    td { border: 1px solid #bbb; padding: 0; }
+    .alive { background: #000; }
+    .dead { background: #fff; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h1>Жизнь</h1>
+
+    <div class="toolbar">
+      <button @click="startGame" :disabled="isRunning">СТАРТ</button>
+      <button @click="pauseGame" :disabled="!isRunning">ПАУЗА</button>
+      <button @click="resetGame">СБРОС</button>
+      <span class="stats">Тик: {{ generation }}</span>
+      <span class="stats">Живых клеток: {{ livingCells }}/{{ totalCells }}</span>
+    </div>
+
+    <table class="life-grid">
+      <tbody>
+        <tr v-for="(row, rowIndex) in grid" :key="rowIndex">
+          <td v-for="(cell, colIndex) in row" :key="colIndex" class="life-cell" :class="cell ? 'alive' : 'dead'" @click="toggleCell(rowIndex, colIndex)"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script>
+    const { createApp } = Vue;
+
+    createApp({
+      data() {
+        return {
+          rows: 20,
+          cols: 20,
+          grid: [],
+          isRunning: false,
+          timerId: null,
+          generation: 0,
+          tickDelay: 600,
+        };
+      },
+      computed: {
+        totalCells() { return this.rows * this.cols; },
+        livingCells() {
+          return this.grid.reduce((sum, row) => sum + row.reduce((rSum, cell) => rSum + (cell ? 1 : 0), 0), 0);
+        },
+      },
+      created() { this.resetGrid(); },
+      methods: {
+        resetGrid() {
+          this.grid = Array.from({ length: this.rows }, () => Array.from({ length: this.cols }, () => false));
+          this.generation = 0;
+        },
+        toggleCell(r, c) {
+          this.grid[r][c] = !this.grid[r][c];
+          this.grid[r] = [...this.grid[r]];
+        },
+        startGame() {
+          if (this.isRunning) return;
+          this.isRunning = true;
+          this.scheduleTick();
+        },
+        pauseGame() {
+          this.isRunning = false;
+          if (this.timerId !== null) { clearTimeout(this.timerId); this.timerId = null; }
+        },
+        resetGame() { this.pauseGame(); this.resetGrid(); },
+        scheduleTick() {
+          this.timerId = setTimeout(() => { this.tickGame(); }, this.tickDelay);
+        },
+        tickGame() {
+          if (!this.isRunning) return;
+          const next = this.grid.map((row, r) => row.map((cell, c) => {
+            const n = this.countLivingNeighbors(r, c);
+            return cell ? (n === 2 || n === 3) : (n === 3);
+          }));
+
+          const changed = next.some((row, r) => row.some((cell, c) => cell !== this.grid[r][c]));
+          this.grid = next;
+          this.generation += 1;
+
+          if (!changed || this.livingCells === 0) { this.pauseGame(); return; }
+          this.scheduleTick();
+        },
+        countLivingNeighbors(r, c) {
+          let k = 0;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const rr = r + dr, cc = c + dc;
+              if (rr < 0 || cc < 0 || rr >= this.rows || cc >= this.cols) continue;
+              if (this.grid[rr][cc]) k++;
+            }
+          }
+          return k;
+        },
+      },
+    }).mount('#app');
+  </script>
+</body>
+</html>
